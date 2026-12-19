@@ -171,17 +171,29 @@ try {
   assert.equal(await plain.$eval('#de-generate-btn', e => e.disabled), true);
   // Scroll entrances are progressive enhancement: readable before entry, one-shot after it.
   await page.bringToFront();
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await page.goto(base + '?motion-check=1', { waitUntil: 'networkidle0' });
+  assert.equal(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), true);
+  await page.tap('.mobile-menu-btn');
+  assert.equal(await page.$eval('.nav-links', e => getComputedStyle(e).animationName), 'menu-enter');
+  await page.tap('.mobile-menu-btn');
   const entrance = '#templates .section-header';
   assert.equal(await page.$eval(entrance, e => getComputedStyle(e).opacity === '1' && e.getBoundingClientRect().top > innerHeight), true);
   await page.$eval(entrance, e => {
     e.dataset.revealCount = '0';
     e.addEventListener('animationstart', event => {
-      if (event.target === e && event.animationName === 'scroll-reveal') e.dataset.revealCount = String(Number(e.dataset.revealCount) + 1);
+      if (event.target === e && event.animationName === 'scroll-reveal') {
+        e.dataset.revealCount = String(Number(e.dataset.revealCount) + 1);
+        const animation = e.getAnimations().find(a => a.animationName === 'scroll-reveal');
+        e.dataset.revealDuration = String(animation.effect.getTiming().duration);
+        e.dataset.revealOpacity = animation.effect.getKeyframes()[0].opacity;
+      }
     });
     e.scrollIntoView({ behavior: 'instant', block: 'center' });
   });
   await page.waitForFunction(sel => document.querySelector(sel).dataset.revealCount === '1', {}, entrance);
+  assert.equal(await page.$eval(entrance, e => Number(e.dataset.revealDuration)), 600);
+  assert.ok(await page.$eval(entrance, e => Number(e.dataset.revealOpacity) < 0.8));
   await page.waitForFunction(sel => !document.querySelector(sel).classList.contains('scroll-revealing'), {}, entrance);
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   await page.$eval(entrance, e => e.scrollIntoView({ behavior: 'instant', block: 'center' }));
