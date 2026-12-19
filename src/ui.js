@@ -302,21 +302,26 @@ function initDecorations() {
   if ('IntersectionObserver' in window) {
     // Reveal once on entry, never hide off-screen content or depend on JS for visibility.
     const selector = '.section-header, .card, .inner-box, .reveal-phrase';
+    const compact = matchMedia('(max-width: 767px), (pointer: coarse)').matches;
     const observer = new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) {
         if (!isIntersecting) continue;
         observer.unobserve(target);
         if (reducedMotion.matches || target.matches(':focus-within, :target') || target.querySelector(':target')) continue;
+        if (target.parentElement.closest('.scroll-revealing')) continue;
         target.classList.add('scroll-revealing');
       }
-    }, { rootMargin: '0px 0px -16px 0px' });
+    }, { rootMargin: `0px 0px -${compact ? 80 : 16}px 0px` });
     for (const element of document.querySelectorAll(selector)) {
-      // Animate the outer card rather than stacking transforms on its children.
-      if (element.parentElement.closest(selector) || element.closest('#agent form, #de-result-card, #de-additional')) continue;
+      // On compact screens, nested cards can be several screens below their parent.
+      if ((!compact && element.parentElement.closest(selector)) || element.closest('#agent form, #de-result-card, #de-additional')) continue;
       observer.observe(element);
     }
     const stopReveal = element => element.classList.remove('scroll-revealing');
     document.addEventListener('animationend', event => {
+      if (event.animationName === 'scroll-reveal') stopReveal(event.target);
+    });
+    document.addEventListener('animationcancel', event => {
       if (event.animationName === 'scroll-reveal') stopReveal(event.target);
     });
     document.addEventListener('focusin', event => {
