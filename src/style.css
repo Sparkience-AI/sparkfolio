@@ -82,10 +82,11 @@
   top: 0;
   left: 0;
   height: 3px;
-  width: 0%;
+  width: 100%;
+  transform-origin: left;
+  transform: scaleX(0);
   background: linear-gradient(90deg, var(--primary-navy), var(--primary-blue));
   z-index: 1001;
-  transition: width 0.05s linear;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -111,22 +112,6 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); font-weight: 700; lin
 .container { width: 100%; padding: 0 var(--space-4); margin: 0 auto; }
 .section { padding: var(--space-12) 0; position: relative; }
 
-/* Animation Initial State (Only when JS is enabled) */
-body.js-loaded .section,
-body.js-loaded .card,
-body.js-loaded .inner-box {
-  opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.6s ease-out, transform 0.6s ease-out;
-}
-
-/* Animation Final State */
-body.js-loaded .section.animated,
-body.js-loaded .card.animated,
-body.js-loaded .inner-box.animated {
-  opacity: 1;
-  transform: translateY(0);
-}
 .section-header { margin-bottom: var(--space-8); border-bottom: 1px solid var(--border-subtle); padding-bottom: var(--space-4); }
 .section-header.bg-navy { border-bottom: none; }
 .section-title { font-size: 1.75rem; letter-spacing: -0.02em; margin-bottom: var(--space-2); }
@@ -439,11 +424,12 @@ tr:last-child td { border-bottom: none; }
   .text-right-md { text-align: right; }
   
   .mobile-menu-btn { display: none; }
-  .nav-links { display: flex; gap: var(--space-6); }
+  .nav-links { display: flex; gap: clamp(0.75rem, 4vw - 1.125rem, var(--space-6)); }
   .nav-links a { text-decoration: none; color: var(--text-muted); font-size: 0.85rem; font-weight: 500; font-family: var(--font-main); transition: var(--transition); position: relative; }
   .nav-links a:hover { color: var(--primary-navy); }
-  .nav-links a.active { color: var(--primary-navy); font-weight: 600; }
-  .nav-links a.active::after { content: ''; position: absolute; bottom: -6px; left: 0; right: 0; height: 2px; background: var(--primary-navy); border-radius: 1px; }
+  .nav-links a.active { color: var(--primary-navy); }
+  .nav-links a::after { content: ''; position: absolute; bottom: -6px; left: 0; right: 0; height: 2px; background: var(--primary-navy); border-radius: 1px; transform: scaleX(0); }
+  .nav-links a.active::after { transform: scaleX(1); }
   
   .chart-box { width: 160px; height: 160px; }
   .chart-inner { width: 120px; height: 120px; }
@@ -469,15 +455,6 @@ tr:last-child td { border-bottom: none; }
 /* === STAGGERED TEXT REVEAL (Key Takeaway) === */
 .reveal-phrase {
   display: inline-block;
-  opacity: 0;
-  transform: translateY(12px);
-  filter: blur(4px);
-  transition: opacity 0.6s ease, transform 0.6s ease, filter 0.6s ease;
-}
-.reveal-phrase.visible {
-  opacity: 1;
-  transform: translateY(0);
-  filter: blur(0);
 }
 
 /* === CSS TOOLTIPS FOR FINANCIAL JARGON === */
@@ -558,12 +535,7 @@ tr:last-child td { border-bottom: none; }
   transition-delay: calc(var(--i, 0) * 80ms);
 }
 
-/* === SMOOTH ACCORDION === */
 details .details-content {
-  overflow: hidden;
-  transition: max-height 0.35s ease, opacity 0.25s ease, padding 0.35s ease;
-  max-height: 0;
-  opacity: 0;
   padding-top: 0;
   padding-bottom: 0;
 }
@@ -748,9 +720,6 @@ a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--primary-navy); outline-offset: 3px; }
 [hidden] { display: none !important; }
 [id] { scroll-margin-top: 90px; }
-.reveal-phrase { opacity: 1; transform: none; filter: none; }
-details .details-content { max-height: none; opacity: 1; overflow: visible; }
-body.js-loaded .section, body.js-loaded .card, body.js-loaded .inner-box { opacity: 1; transform: none; }
 .readiness-list { padding-left: 1.5rem; }
 .readiness-list li { margin-block: 1rem; }
 .topic-tools { padding: 1rem; margin-block: 1rem; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
@@ -766,6 +735,55 @@ body.js-loaded .section, body.js-loaded .card, body.js-loaded .inner-box { opaci
 .segment-option span { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 0.6rem 0.4rem; text-align: center; font-size: 0.875rem; border: 1px solid transparent; border-radius: 6px; color: var(--text-muted); overflow-wrap: anywhere; }
 .segment-option input:checked + span { color: var(--primary-navy); background: white; border-color: var(--primary-blue); box-shadow: var(--shadow-card); font-weight: 600; }
 .segment-option input:focus-visible + span { outline: 3px solid var(--primary-navy); outline-offset: 2px; }
+
+.mobile-menu-btn line { transform-origin: 12px 12px; }
+.mobile-menu-btn[aria-expanded="true"] line:first-child { opacity: 0; }
+.mobile-menu-btn[aria-expanded="true"] line:nth-child(2) { transform: rotate(45deg) translateY(6px); }
+.mobile-menu-btn[aria-expanded="true"] line:last-child { transform: rotate(-45deg) translateY(-6px); }
+
+@keyframes menu-enter {
+  from { opacity: 0.6; transform: translateY(-4px); }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* No backwards fill, so delayed/unsupported animations never conceal content. */
+  .scroll-revealing:not(:focus-within):not(:target):not(:has(:target)) {
+    animation: scroll-reveal 480ms ease-out;
+  }
+  .reveal-phrase.scroll-revealing { animation-delay: 0ms; }
+  .reveal-phrase.scroll-revealing:nth-of-type(2) { animation-delay: 70ms; }
+  .reveal-phrase.scroll-revealing:nth-of-type(3) { animation-delay: 140ms; }
+  .reveal-phrase.scroll-revealing:nth-of-type(4) { animation-delay: 210ms; }
+  .nav-links.active { animation: menu-enter 160ms ease-out; }
+  .nav-links a::after, .mobile-menu-btn line { transition: transform 160ms ease-out, opacity 100ms; }
+  .segment-option span {
+    transition: background-color 120ms, border-color 120ms, color 120ms, box-shadow 120ms;
+  }
+  #de-generate-btn, #topic-reset, .mobile-menu-btn {
+    transition: transform 100ms ease-out, background-color 120ms;
+  }
+  :is(#de-generate-btn, #topic-reset, .mobile-menu-btn):enabled:active { transform: scale(0.98); }
+  #de-result-card, .engine-output { transition: border-color 160ms, background-color 160ms; }
+
+  /* Open nested evidence links immediately so their scroll target stays put. */
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    details:not(#source-notes):not(:target):not(:has(:target))::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      opacity: 0;
+      transition: block-size 180ms ease-out, opacity 150ms ease-out, content-visibility 180ms allow-discrete;
+    }
+    details[open]:not(#source-notes):not(:target):not(:has(:target))::details-content {
+      block-size: auto;
+      opacity: 1;
+    }
+  }
+}
+@keyframes scroll-reveal {
+  from { opacity: 0.92; translate: 0 12px; }
+  to { opacity: 1; translate: none; }
+}
+#de-result-card[data-stale="true"] { background-color: #fffbf2; }
 .segmented-control { flex-wrap: wrap; gap: 0.25rem; }
 .decision-form [role="group"] { margin-bottom: 0.5rem; }
 .decision-form #de-amount { padding-block: 1rem; }

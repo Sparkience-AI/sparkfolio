@@ -6,6 +6,16 @@ const facts = Object.assign({}, registry.L1_evergreen, registry.L2_annual, regis
 const byId = id => document.getElementById(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+function reveal(element, delay = 0) {
+  if (reducedMotion.matches || !element?.animate) return;
+  element.getAnimations().filter(effect => effect.id === 'reveal')
+    .forEach(effect => effect.cancel());
+  element.animate([
+    { opacity: 0.65, transform: 'translateY(4px)' },
+    { opacity: 1, transform: 'none' }
+  ], { id: 'reveal', duration: 200, delay, easing: 'ease-out', fill: 'backwards' });
+}
+
 function initNavigation() {
   const button = document.querySelector('.mobile-menu-btn');
   const links = document.querySelector('.nav-links');
@@ -58,7 +68,16 @@ function revealFragment(hash) {
   let detail = target.closest('details');
   while (detail) { detail.open = true; detail = detail.parentElement.closest('details'); }
   if (target.matches('[tabindex="-1"]')) target.focus({ preventScroll: true });
-  document.fonts.ready.then(() => target.scrollIntoView({ behavior: 'instant', block: 'start' }));
+  document.fonts.ready.then(() => {
+    target.scrollIntoView({ behavior: 'instant', block: 'start' });
+    if (!target.id.startsWith('source-') || reducedMotion.matches) return;
+    const heading = target.querySelector('summary');
+    if (!heading?.animate) return;
+    heading.getAnimations().filter(effect => effect.id === 'source-highlight')
+      .forEach(effect => effect.cancel());
+    heading.animate([{ backgroundColor: '#f6e8c8' }, { backgroundColor: 'var(--bg-surface)' }],
+      { id: 'source-highlight', duration: 850, easing: 'ease-out' });
+  });
 }
 
 function filterTopics() {
@@ -67,10 +86,17 @@ function filterTopics() {
   let count = 0;
   for (const detail of topics) {
     const match = detail.textContent.toLocaleLowerCase('en-IN').includes(query);
+    const entering = detail.hidden && match;
     detail.hidden = !match;
+    if (entering) reveal(detail.querySelector('summary'));
     if (match) count++;
   }
-  byId('topic-count').textContent = `${count} of ${topics.length} topics${query ? ' match your search' : ' available'}.`;
+  const counter = byId('topic-count');
+  const message = `${count} of ${topics.length} topics${query ? ' match your search' : ' available'}.`;
+  if (counter.textContent !== message) {
+    if (counter.textContent) reveal(counter);
+    counter.textContent = message;
+  }
   byId('topic-empty').hidden = count !== 0;
 }
 
@@ -106,10 +132,11 @@ function initDecision() {
   form.addEventListener('input', () => {
     error.textContent = '';
     byId('de-amount').removeAttribute('aria-invalid');
-    if (generated) {
+    if (generated && card.dataset.stale !== 'true') {
       card.dataset.stale = 'true';
       byId('de-additional').dataset.stale = 'true';
       status.textContent = 'You changed an answer. Build your review again to update these results.';
+      reveal(status);
     }
   });
   form.addEventListener('submit', event => {
@@ -182,6 +209,10 @@ function initDecision() {
     }
     byId('de-model-note').textContent = `Tax year ${decisionPolicy.tax_year}. Financial sources last checked ${decisionPolicy.reviewed_on}; next check due ${decisionPolicy.review_due}. ${decisionPolicy.policy_note} To choose a tax regime, compare your full-year tax under both; the examples here do not do that.`;
     byId('de-additional').hidden = false;
+    reveal(card);
+    for (const [index, item] of [...output.children].entries()) {
+      reveal(item, Math.min(index + 1, 4) * 35);
+    }
     status.textContent = `Your review is ready. ${result.gapCount === 0 ? 'Your answers did not flag a missing step in the basic checks. You still need to check the amounts and policy details.' : result.gapCount + ' areas need a closer look.'} There are ${result.cards.length} cards, including the first step above.`;
     function appendSources(list, review) {
       for (const id of review.sourceIds) {
@@ -260,7 +291,8 @@ function initDecorations() {
     pending = true;
     requestAnimationFrame(() => {
       const distance = document.documentElement.scrollHeight - innerHeight;
-      progress.style.width = `${distance > 0 ? scrollY / distance * 100 : 0}%`;
+      const fraction = distance > 0 ? Math.max(0, Math.min(1, scrollY / distance)) : 0;
+      progress.style.transform = `scaleX(${fraction})`;
       pending = false;
     });
   }, { passive: true });
@@ -268,6 +300,32 @@ function initDecorations() {
   document.documentElement.style.scrollBehavior = reducedMotion.matches ? 'auto' : 'smooth';
   reducedMotion.addEventListener('change', e => { document.documentElement.style.scrollBehavior = e.matches ? 'auto' : 'smooth'; });
   if ('IntersectionObserver' in window) {
+    // Reveal once on entry, never hide off-screen content or depend on JS for visibility.
+    const selector = '.section-header, .card, .inner-box, .reveal-phrase';
+    const observer = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        observer.unobserve(target);
+        if (reducedMotion.matches || target.matches(':focus-within, :target') || target.querySelector(':target')) continue;
+        target.classList.add('scroll-revealing');
+      }
+    }, { rootMargin: '0px 0px -16px 0px' });
+    for (const element of document.querySelectorAll(selector)) {
+      // Animate the outer card rather than stacking transforms on its children.
+      if (element.parentElement.closest(selector) || element.closest('#agent form, #de-result-card, #de-additional')) continue;
+      observer.observe(element);
+    }
+    const stopReveal = element => element.classList.remove('scroll-revealing');
+    document.addEventListener('animationend', event => {
+      if (event.animationName === 'scroll-reveal') stopReveal(event.target);
+    });
+    document.addEventListener('focusin', event => {
+      const element = event.target.closest('.scroll-revealing');
+      if (element) stopReveal(element);
+    });
+    reducedMotion.addEventListener('change', event => {
+      if (event.matches) document.querySelectorAll('.scroll-revealing').forEach(stopReveal);
+    });
     const spy = new IntersectionObserver(entries => {
       for (const entry of entries) if (entry.isIntersecting) {
         for (const link of document.querySelectorAll('.nav-links a')) {
