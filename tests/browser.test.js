@@ -170,16 +170,24 @@ try {
   assert.ok((await plain.$eval('#source-notes-list', e => e.textContent)).includes('PPF'));
   assert.equal(await plain.$eval('#de-generate-btn', e => e.disabled), true);
   // Scroll entrances are progressive enhancement: readable before entry, one-shot after it.
-  await page.goto(base, { waitUntil: 'networkidle0' });
+  await page.bringToFront();
+  await page.goto(base + '?motion-check=1', { waitUntil: 'networkidle0' });
   const entrance = '#templates .section-header';
-  assert.equal(await page.$eval(entrance, e => getComputedStyle(e).opacity), '1');
-  await page.$eval(entrance, e => e.scrollIntoView({ behavior: 'instant', block: 'center' }));
-  await page.waitForFunction(sel => document.querySelector(sel).getAnimations().some(a => a.animationName === 'scroll-reveal'), {}, entrance);
+  assert.equal(await page.$eval(entrance, e => getComputedStyle(e).opacity === '1' && e.getBoundingClientRect().top > innerHeight), true);
+  await page.$eval(entrance, e => {
+    e.dataset.revealCount = '0';
+    e.addEventListener('animationstart', event => {
+      if (event.target === e && event.animationName === 'scroll-reveal') e.dataset.revealCount = String(Number(e.dataset.revealCount) + 1);
+    });
+    e.scrollIntoView({ behavior: 'instant', block: 'center' });
+  });
+  await page.waitForFunction(sel => document.querySelector(sel).dataset.revealCount === '1', {}, entrance);
   await page.waitForFunction(sel => !document.querySelector(sel).classList.contains('scroll-revealing'), {}, entrance);
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   await page.$eval(entrance, e => e.scrollIntoView({ behavior: 'instant', block: 'center' }));
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   assert.equal(await page.$eval(entrance, e => e.getAnimations().some(a => a.animationName === 'scroll-reveal')), false);
+  assert.equal(await page.$eval(entrance, e => e.dataset.revealCount), '1');
   assert.equal(await plain.$eval(entrance, e => getComputedStyle(e).opacity), '1');
   // Reduced motion and print do not hide educational material.
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
