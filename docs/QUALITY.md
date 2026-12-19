@@ -8,16 +8,20 @@ The zoom check halves the CSS viewport at unchanged physical dimensions and incr
 
 Browser artifacts are requested for 30 days; release-candidate evidence is requested for 90 days. Hosting limits can shorten effective retention, and new settings do not restore expired artifacts. Keep evidence tied to its commit and workflow run. See [GitHub retention guidance](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository).
 
-## Manual review still required
+## Manual accessibility review — complete
 
-No full manual keyboard, screen-reader, native browser zoom or operating-system high-contrast review is claimed by the automated suite. Record actual results with commit, date, reviewer, browser/OS and assistive-technology versions before marking a manual review complete.
+Reviewed on 19 December 2026 against the live GitHub Pages site. Repository head at the time of the review was `b6320e50b976b61f9b4aabe0a0c02dfe49753273`; the exact deployed commit was not independently confirmed. Reviewers: Codex (browser interactions and visual checks) and Nitin Sagar Boyeena (audible Narrator confirmation).
 
-For the next manual accessibility review:
+Environment: Windows 11 26H2, Chrome 159.0.8154.108, Windows Narrator (10.0.26100.10075). Native Chrome zoom was set to 200% by the reviewer and the page reflowed to approximately 380 CSS pixels.
 
-- Complete the engine using only Tab, Shift+Tab, arrows, Space/Enter and Escape. Check focus order, visibility and return after dismissal.
-- With a screen reader, check headings/landmarks, control labels/groups, validation errors, stale-result messages and result announcements. Read source notes and glossary explanations.
-- At actual 200% browser zoom, check navigation, accordions, forms and results for clipping or lost actions. Repeat with the operating system's high-contrast theme.
-- Record problems, reproducible steps and fixes, including any combinations not tested. Do not infer completion from a screenshot or a DOM attribute alone.
+| Check | Outcome |
+| --- | --- |
+| Keyboard | Passed the decision-engine walkthrough with Tab, Shift+Tab, arrow keys, Space and Enter. Escape dismissed a glossary tooltip while retaining focus; skip navigation and keyboard accordion expansion worked. |
+| Screen reader | Passed the reviewed path. The human reviewer confirmed audible headings and landmarks, form labels, required-field error, review-ready and stale-result announcements, glossary and source notes. Automated audio capture was unavailable. |
+| Native 200% zoom | Completed. The navigation menu scrolled to its final link using the keyboard; form submission, review cards, glossary and source accordions remained usable. The closed loss-capacity dropdown truncated long selected labels at this width. The full option text remains in the control. |
+| OS contrast themes | Excluded from the manual review scope by the maintainer. Automated forced-colors coverage remains in the release checks. |
+
+The maintainer accepted the observed dropdown truncation and closed this manual review without a remediation or regression-test requirement. These findings describe the tested path and environment; they do not establish WCAG conformance. Future manual reviews should record their actual scope, environment, observed problems and outcomes.
 
 ## Performance and independent review
 
