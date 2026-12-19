@@ -213,10 +213,11 @@ try {
   assert.equal(await page.$eval('#source-notes .details-content', e => getComputedStyle(e).display), 'block');
   await page.pdf({ path: `${output}/sparkfolio-print.pdf`, format: 'A4', printBackground: false, preferCSSPageSize: true });
   await page.emulateMediaType('screen');
+  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
   await page.goto(base + '#agent', { waitUntil: 'networkidle0' });
   await page.$eval('#agent', e => e.scrollIntoView({ behavior: 'instant', block: 'start' }));
   await page.screenshot({ path: `${output}/desktop.png` });
-  await page.setViewport({ width: 390, height: 844 });
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await page.goto(base + '#agent', { waitUntil: 'networkidle0' });
   await page.$eval('#agent', e => e.scrollIntoView({ behavior: 'instant', block: 'start' }));
   await page.screenshot({ path: `${output}/mobile.png` });
