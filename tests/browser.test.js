@@ -169,9 +169,25 @@ try {
   assert.equal(await plain.$eval('#topic-cash .details-content', e => getComputedStyle(e).opacity), '1');
   assert.ok((await plain.$eval('#source-notes-list', e => e.textContent)).includes('PPF'));
   assert.equal(await plain.$eval('#de-generate-btn', e => e.disabled), true);
+  // Scroll entrances are progressive enhancement: readable before entry, one-shot after it.
+  await page.goto(base, { waitUntil: 'networkidle0' });
+  const entrance = '#templates .section-header';
+  assert.equal(await page.$eval(entrance, e => getComputedStyle(e).opacity), '1');
+  await page.$eval(entrance, e => e.scrollIntoView({ behavior: 'instant', block: 'center' }));
+  await page.waitForFunction(sel => document.querySelector(sel).getAnimations().some(a => a.animationName === 'scroll-reveal'), {}, entrance);
+  await page.waitForFunction(sel => !document.querySelector(sel).classList.contains('scroll-revealing'), {}, entrance);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await page.$eval(entrance, e => e.scrollIntoView({ behavior: 'instant', block: 'center' }));
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await page.$eval(entrance, e => e.getAnimations().some(a => a.animationName === 'scroll-reveal')), false);
+  assert.equal(await plain.$eval(entrance, e => getComputedStyle(e).opacity), '1');
   // Reduced motion and print do not hide educational material.
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'auto');
+  await page.goto(base, { waitUntil: 'networkidle0' });
+  await page.$eval(entrance, e => e.scrollIntoView({ behavior: 'instant', block: 'center' }));
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await page.$eval(entrance, e => getComputedStyle(e).opacity === '1' && !e.getAnimations().some(a => a.animationName === 'scroll-reveal')), true);
   await page.emulateMediaType('print');
   assert.equal(await page.$eval('#de-form', e => getComputedStyle(e).display), 'none');
   assert.equal(await page.$eval('#source-notes .details-content', e => getComputedStyle(e).display), 'block');
