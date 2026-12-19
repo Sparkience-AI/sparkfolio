@@ -742,7 +742,7 @@ a:hover { text-decoration-thickness: 2px; }
 .mobile-menu-btn[aria-expanded="true"] line:last-child { transform: rotate(-45deg) translateY(-6px); }
 
 @keyframes menu-enter {
-  from { opacity: 0.6; transform: translateY(-4px); }
+  from { opacity: 0.6; transform: translateY(-10px); }
 }
 
 @media screen and (prefers-reduced-motion: no-preference) {
@@ -754,7 +754,7 @@ a:hover { text-decoration-thickness: 2px; }
   .reveal-phrase.scroll-revealing:nth-of-type(2) { animation-delay: 70ms; }
   .reveal-phrase.scroll-revealing:nth-of-type(3) { animation-delay: 140ms; }
   .reveal-phrase.scroll-revealing:nth-of-type(4) { animation-delay: 210ms; }
-  .nav-links.active { animation: menu-enter 160ms ease-out; }
+  .nav-links.active { animation: menu-enter 220ms ease-out; }
   .nav-links a::after, .mobile-menu-btn line { transition: transform 160ms ease-out, opacity 100ms; }
   .segment-option span {
     transition: background-color 120ms, border-color 120ms, color 120ms, box-shadow 120ms;
@@ -763,6 +763,14 @@ a:hover { text-decoration-thickness: 2px; }
     transition: transform 100ms ease-out, background-color 120ms;
   }
   :is(#de-generate-btn, #topic-reset, .mobile-menu-btn):enabled:active { transform: scale(0.98); }
+  @media (hover: none), (pointer: coarse) {
+    .scroll-revealing:not(:focus-within):not(:target):not(:has(:target)) {
+      animation-duration: 600ms;
+      animation-name: scroll-reveal;
+    }
+    summary, .nav-links.active a, .segment-option span { transition: background-color 150ms, box-shadow 150ms; }
+    summary:active, .nav-links.active a:active, .segment-option:active span { background-color: var(--bg-hover); }
+  }
   #de-result-card, .engine-output { transition: border-color 160ms, background-color 160ms; }
 
   /* Open nested evidence links immediately so their scroll target stays put. */
@@ -778,9 +786,19 @@ a:hover { text-decoration-thickness: 2px; }
       opacity: 1;
     }
   }
+  /* Older mobile browsers cannot interpolate intrinsic details height. */
+  @supports not ((interpolate-size: allow-keywords) and selector(details::details-content)) {
+    details[open]:not(#source-notes):not(:target):not(:has(:target)) > .details-content {
+      animation: details-enter 240ms ease-out;
+    }
+  }
 }
 @keyframes scroll-reveal {
-  from { opacity: 0.92; translate: 0 12px; }
+  from { opacity: 0.68; translate: 0 22px; }
+  to { opacity: 1; translate: none; }
+}
+@keyframes details-enter {
+  from { opacity: 0.65; translate: 0 6px; }
   to { opacity: 1; translate: none; }
 }
 #de-result-card[data-stale="true"] { background-color: #fffbf2; }
