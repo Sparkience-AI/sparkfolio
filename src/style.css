@@ -554,14 +554,20 @@ details[open] .details-content {
   -webkit-backdrop-filter: blur(var(--nav-blur));
 }
 
-/* === REDUCED MOTION === */
+/* Explicit site preferences override the system only when chosen by the user. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  html:not([data-motion="full"]) *, html:not([data-motion="full"]) *::before, html:not([data-motion="full"]) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 /* === MISSING UTILITIES & ADDITIONS === */
@@ -745,60 +751,51 @@ a:hover { text-decoration-thickness: 2px; }
   from { opacity: 0.6; transform: translateY(-10px); }
 }
 
-@media screen and (prefers-reduced-motion: no-preference) {
-  /* No backwards fill, so delayed/unsupported animations never conceal content. */
-  .scroll-revealing:not(:focus-within):not(:target):not(:has(:target)) {
-    animation: scroll-reveal 480ms ease-out;
+/* Keep the preference accessible near the top without crowding navigation. */
+.motion-control { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.65rem; font-size: 0.875rem; color: var(--text-muted); }
+.motion-control select { font: inherit; min-height: 44px; padding: 0.45rem 0.75rem; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--primary-navy); background: var(--bg-card); }
+@media (hover: none), (pointer: coarse) {
+  summary:active, .nav-links.active a:active, .segment-option:active span { background-color: var(--bg-hover); }
+}
+@media screen {
+  html[data-motion="full"] .scroll-revealing:not(:focus-within):not(:target):not(:has(:target)) { animation: scroll-reveal 550ms ease-out; }
+  html[data-motion="full"] .chart-box.scroll-revealing:not(:focus-within):not(:target):not(:has(:target)) { animation-name: chart-reveal; }
+  html[data-motion="full"] .reveal-phrase.scroll-revealing:nth-of-type(2) { animation-delay: 70ms; }
+  html[data-motion="full"] .reveal-phrase.scroll-revealing:nth-of-type(3) { animation-delay: 140ms; }
+  html[data-motion="full"] .reveal-phrase.scroll-revealing:nth-of-type(4) { animation-delay: 210ms; }
+  html[data-motion="full"] .nav-links.active { animation: menu-enter 300ms ease-out; }
+  html[data-motion="full"] .nav-links a::after, html[data-motion="full"] .mobile-menu-btn line { transition: transform 220ms ease-out, opacity 150ms; }
+  html[data-motion="full"] .segment-option span { transition: background-color 220ms, border-color 220ms, color 220ms, box-shadow 220ms, transform 180ms; }
+  html[data-motion="full"] :is(#de-generate-btn, #topic-reset, .mobile-menu-btn) { transition: transform 180ms ease-out, background-color 220ms; }
+  html[data-motion="full"] :is(#de-generate-btn, #topic-reset, .mobile-menu-btn):enabled:active { transform: scale(0.96); }
+  html[data-motion="full"] :is(#de-result-card, .engine-output) { transition: border-color 240ms, background-color 240ms; }
+  @media (max-width: 767px), (hover: none), (pointer: coarse) {
+    html[data-motion="full"] .scroll-revealing:not(:focus-within):not(:target):not(:has(:target)) { animation-duration: 650ms; }
+    html[data-motion="full"] :is(summary, .nav-links.active a) { transition: background-color 220ms, box-shadow 220ms; }
+    html[data-motion="full"] .segment-option:active span { transform: scale(0.97); }
   }
-  .reveal-phrase.scroll-revealing { animation-delay: 0ms; }
-  .reveal-phrase.scroll-revealing:nth-of-type(2) { animation-delay: 70ms; }
-  .reveal-phrase.scroll-revealing:nth-of-type(3) { animation-delay: 140ms; }
-  .reveal-phrase.scroll-revealing:nth-of-type(4) { animation-delay: 210ms; }
-  .nav-links.active { animation: menu-enter 220ms ease-out; }
-  .nav-links a::after, .mobile-menu-btn line { transition: transform 160ms ease-out, opacity 100ms; }
-  .segment-option span {
-    transition: background-color 120ms, border-color 120ms, color 120ms, box-shadow 120ms;
-  }
-  #de-generate-btn, #topic-reset, .mobile-menu-btn {
-    transition: transform 100ms ease-out, background-color 120ms;
-  }
-  :is(#de-generate-btn, #topic-reset, .mobile-menu-btn):enabled:active { transform: scale(0.98); }
-  @media (hover: none), (pointer: coarse) {
-    .scroll-revealing:not(:focus-within):not(:target):not(:has(:target)) {
-      animation-duration: 600ms;
-      animation-name: scroll-reveal;
-    }
-    summary, .nav-links.active a, .segment-option span { transition: background-color 150ms, box-shadow 150ms; }
-    summary:active, .nav-links.active a:active, .segment-option:active span { background-color: var(--bg-hover); }
-  }
-  #de-result-card, .engine-output { transition: border-color 160ms, background-color 160ms; }
-
-  /* Open nested evidence links immediately so their scroll target stays put. */
+  /* Never animate a source anchor's enclosing accordion. */
   @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
-    details:not(#source-notes):not(:target):not(:has(:target))::details-content {
-      interpolate-size: allow-keywords;
-      block-size: 0;
-      opacity: 0;
-      transition: block-size 180ms ease-out, opacity 150ms ease-out, content-visibility 180ms allow-discrete;
+    html[data-motion="full"] details:not(#source-notes):not(:target):not(:has(:target))::details-content {
+      interpolate-size: allow-keywords; block-size: 0; opacity: 0;
+      transition: block-size 300ms ease-out, opacity 240ms ease-out, content-visibility 300ms allow-discrete;
     }
-    details[open]:not(#source-notes):not(:target):not(:has(:target))::details-content {
-      block-size: auto;
-      opacity: 1;
-    }
+    html[data-motion="full"] details[open]:not(#source-notes):not(:target):not(:has(:target))::details-content { block-size: auto; opacity: 1; }
   }
-  /* Older mobile browsers cannot interpolate intrinsic details height. */
   @supports not ((interpolate-size: allow-keywords) and selector(details::details-content)) {
-    details[open]:not(#source-notes):not(:target):not(:has(:target)) > .details-content {
-      animation: details-enter 240ms ease-out;
-    }
+    html[data-motion="full"] details[open]:not(#source-notes):not(:target):not(:has(:target)) > .details-content { animation: details-enter 320ms ease-out; }
   }
 }
 @keyframes scroll-reveal {
-  from { opacity: 0.68; translate: 0 22px; }
+  from { opacity: 0.78; translate: 0 22px; }
   to { opacity: 1; translate: none; }
 }
+@keyframes chart-reveal {
+  from { opacity: 0.78; scale: 0.94; }
+  to { opacity: 1; scale: 1; }
+}
 @keyframes details-enter {
-  from { opacity: 0.65; translate: 0 6px; }
+  from { opacity: 0.78; translate: 0 8px; }
   to { opacity: 1; translate: none; }
 }
 #de-result-card[data-stale="true"] { background-color: #fffbf2; }
@@ -940,7 +937,7 @@ h1, h2, h3, h4, summary, label, button, select, input, .badge, .source-status, .
 @media print {
   @page { size: A4; margin: 14mm; }
   *, *::before, *::after { color: black !important; background: transparent !important; text-shadow: none !important; box-shadow: none !important; }
-  .navbar, .scroll-progress, .topic-tools, .tooltip-bubble, .decision-form, .decision-result, .engine-output, .skip-link { display: none !important; }
+  .navbar, .scroll-progress, .motion-control, .topic-tools, .tooltip-bubble, .decision-form, .decision-result, .engine-output, .skip-link { display: none !important; }
   body { background: white; color: black; font-size: 11pt; overflow: visible; }
   .container { width: 100%; max-width: none; padding: 0; }
   .section { padding-block: 1rem; }
