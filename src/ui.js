@@ -5,15 +5,42 @@ import { reviewStatus } from './facts.js';
 const facts = Object.assign({}, registry.L1_evergreen, registry.L2_annual, registry.L3_quarterly);
 const byId = id => document.getElementById(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let motionEnabled = !reducedMotion.matches;
+function initMotionPreference() {
+  const control = byId('motion-preference');
+  const options = ['system', 'full', 'reduced'];
+  try {
+    const saved = localStorage.getItem('sparkfolio-motion');
+    if (options.includes(saved)) control.value = saved;
+  } catch { /* Storage is optional. */ }
+  function update() {
+    motionEnabled = control.value === 'full' || (control.value === 'system' && !reducedMotion.matches);
+    document.documentElement.dataset.motion = motionEnabled ? 'full' : 'reduced';
+    document.documentElement.style.scrollBehavior = motionEnabled ? 'smooth' : 'auto';
+    if (!motionEnabled) {
+      document.querySelectorAll('.scroll-revealing').forEach(element => element.classList.remove('scroll-revealing'));
+      for (const effect of document.getAnimations?.() || []) {
+        if (['reveal', 'source-highlight'].includes(effect.id)) effect.cancel();
+      }
+    }
+  }
+  control.addEventListener('change', () => {
+    try { localStorage.setItem('sparkfolio-motion', control.value); } catch { /* Storage is optional. */ }
+    update();
+  });
+  reducedMotion.addEventListener('change', update);
+  update();
+  byId('motion-control').hidden = false;
+}
 
 function reveal(element, delay = 0) {
-  if (reducedMotion.matches || !element?.animate) return;
+  if (!motionEnabled || !element?.animate) return;
   element.getAnimations().filter(effect => effect.id === 'reveal')
     .forEach(effect => effect.cancel());
   element.animate([
-    { opacity: 0.65, transform: 'translateY(4px)' },
-    { opacity: 1, transform: 'none' }
-  ], { id: 'reveal', duration: 200, delay, easing: 'ease-out', fill: 'backwards' });
+    { opacity: 0.78, translate: '0 12px' },
+    { opacity: 1, translate: 'none' }
+  ], { id: 'reveal', duration: 340, delay, easing: 'ease-out' });
 }
 
 function initNavigation() {
@@ -70,7 +97,7 @@ function revealFragment(hash) {
   if (target.matches('[tabindex="-1"]')) target.focus({ preventScroll: true });
   document.fonts.ready.then(() => {
     target.scrollIntoView({ behavior: 'instant', block: 'start' });
-    if (!target.id.startsWith('source-') || reducedMotion.matches) return;
+    if (!target.id.startsWith('source-') || !motionEnabled) return;
     const heading = target.querySelector('summary');
     if (!heading?.animate) return;
     heading.getAnimations().filter(effect => effect.id === 'source-highlight')
@@ -296,40 +323,70 @@ function initDecorations() {
       pending = false;
     });
   }, { passive: true });
-  // No content or figures depend on motion or intersection observers.
-  document.documentElement.style.scrollBehavior = reducedMotion.matches ? 'auto' : 'smooth';
-  reducedMotion.addEventListener('change', e => { document.documentElement.style.scrollBehavior = e.matches ? 'auto' : 'smooth'; });
+  // Animate on entry; rearm only after leaving a larger viewport to prevent flicker.
   if ('IntersectionObserver' in window) {
-    // Reveal once on entry, never hide off-screen content or depend on JS for visibility.
-    const selector = '.section-header, .card, .inner-box, .reveal-phrase';
-    const compact = matchMedia('(max-width: 767px), (pointer: coarse)').matches;
-    const observer = new IntersectionObserver(entries => {
-      for (const { target, isIntersecting } of entries) {
-        if (!isIntersecting) continue;
-        observer.unobserve(target);
-        if (reducedMotion.matches || target.matches(':focus-within, :target') || target.querySelector(':target')) continue;
-        if (target.parentElement.closest('.scroll-revealing')) continue;
-        target.classList.add('scroll-revealing');
-      }
-    }, { rootMargin: `0px 0px -${compact ? 80 : 16}px 0px` });
-    for (const element of document.querySelectorAll(selector)) {
-      // On compact screens, nested cards can be several screens below their parent.
-      if ((!compact && element.parentElement.closest(selector)) || element.closest('#agent form, #de-result-card, #de-additional')) continue;
-      observer.observe(element);
-    }
+    const selector = '.section-header, .card, .inner-box, .chart-box, .reveal-phrase';
+    const armed = new WeakSet();
+    const visible = new Set(), deferred = new Set();
+    const compact = matchMedia('(max-width: 767px), (pointer: coarse)');
     const stopReveal = element => element.classList.remove('scroll-revealing');
-    document.addEventListener('animationend', event => {
-      if (event.animationName === 'scroll-reveal') stopReveal(event.target);
-    });
-    document.addEventListener('animationcancel', event => {
-      if (event.animationName === 'scroll-reveal') stopReveal(event.target);
-    });
+    function attempt(element) {
+      if (!motionEnabled || !armed.has(element) || !visible.has(element)) return;
+      if (element.matches(':focus-within, :target') || element.querySelector(':target')) return;
+      if (element.parentElement.closest('.scroll-revealing') || element.querySelector('.scroll-revealing')) {
+        deferred.add(element);
+        return;
+      }
+      deferred.delete(element);
+      armed.delete(element);
+      element.classList.add('scroll-revealing');
+    }
+    const targets = [...document.querySelectorAll(selector)].filter(element =>
+      !element.closest('#agent form, #de-result-card, #de-additional'));
+    const exitObserver = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (isIntersecting) continue;
+        armed.add(target);
+        visible.delete(target);
+        deferred.delete(target);
+        stopReveal(target);
+      }
+    }, { rootMargin: '96px 0px 96px 0px' });
+    for (const element of targets) {
+      armed.add(element);
+      exitObserver.observe(element);
+    }
+    let enterObserver;
+    function observeEntries() {
+      enterObserver?.disconnect();
+      visible.clear();
+      deferred.clear();
+      enterObserver = new IntersectionObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+          if (isIntersecting) {
+            visible.add(target);
+            attempt(target);
+          } else {
+            visible.delete(target);
+            deferred.delete(target);
+          }
+        }
+      }, { rootMargin: '0px 0px -' + (compact.matches ? 80 : 32) + 'px 0px' });
+      for (const element of targets) enterObserver.observe(element);
+    }
+    observeEntries();
+    compact.addEventListener('change', observeEntries);
+    for (const name of ['animationend', 'animationcancel']) {
+      document.addEventListener(name, event => {
+        if (['scroll-reveal', 'chart-reveal'].includes(event.animationName)) {
+          stopReveal(event.target);
+          for (const element of [...deferred]) attempt(element);
+        }
+      });
+    }
     document.addEventListener('focusin', event => {
       const element = event.target.closest('.scroll-revealing');
       if (element) stopReveal(element);
-    });
-    reducedMotion.addEventListener('change', event => {
-      if (event.matches) document.querySelectorAll('.scroll-revealing').forEach(stopReveal);
     });
     const spy = new IntersectionObserver(entries => {
       for (const entry of entries) if (entry.isIntersecting) {
@@ -344,5 +401,5 @@ function initDecorations() {
   }
 }
 
-function init() { initTopics(); initNavigation(); initDecision(); initGlossary(); initDecorations(); }
+function init() { initMotionPreference(); initTopics(); initNavigation(); initDecision(); initGlossary(); initDecorations(); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true }); else init();
