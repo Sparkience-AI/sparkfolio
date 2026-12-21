@@ -135,11 +135,45 @@ function initTopics() {
   filterTopics();
 }
 
+function initSegmentIndicators() {
+  if (!('ResizeObserver' in window)) return;
+  const groups = document.querySelectorAll('#de-form .segmented-control');
+  for (const group of groups) {
+    const indicator = document.createElement('span');
+    indicator.className = 'segment-indicator';
+    indicator.setAttribute('aria-hidden', 'true');
+    group.prepend(indicator);
+    let previous = null;
+    function sync(allowSlide = false) {
+      const option = group.querySelector('input:checked')?.closest('.segment-option');
+      if (!option) {
+        group.removeAttribute('data-indicator');
+        previous = null;
+        return;
+      }
+      const next = [option.offsetLeft, option.offsetTop, option.offsetWidth, option.offsetHeight];
+      if (previous && next.every((value, index) => value === previous[index])) return;
+      group.dataset.indicator = allowSlide && previous?.[1] === next[1] ? 'slide' : 'snap';
+      const [left, top, width, height] = next;
+      indicator.style.translate = left + 'px ' + top + 'px';
+      indicator.style.width = width + 'px';
+      indicator.style.height = height + 'px';
+      previous = next;
+    }
+    group.addEventListener('change', () => sync(true));
+    // Reflow and row changes snap; animate only deliberate movement on a single row.
+    const resize = new ResizeObserver(() => sync());
+    resize.observe(group);
+    sync();
+  }
+}
+
 function initDecision() {
   const form = byId('de-form');
   const card = byId('de-result-card');
   const error = byId('de-error');
   const status = byId('de-status');
+  const viewResults = byId('de-view-results');
   byId('de-generate-btn').disabled = false;
   let generated = false;
   const bracket = byId('de-tax-bracket');
@@ -161,6 +195,7 @@ function initDecision() {
     byId('de-amount').removeAttribute('aria-invalid');
     if (generated && card.dataset.stale !== 'true') {
       card.dataset.stale = 'true';
+      viewResults.hidden = true;
       byId('de-additional').dataset.stale = 'true';
       status.textContent = 'You changed an answer. Build your review again to update these results.';
       reveal(status);
@@ -190,6 +225,7 @@ function initDecision() {
     byId('de-additional').dataset.stale = 'false';
     byId('de-empty-state').hidden = true;
     card.hidden = false;
+    viewResults.hidden = false;
     byId('de-step-badge').textContent = result.step ? `START HERE · STEP ${result.step}` : 'YOUR GOAL';
     byId('de-step-name').textContent = result.title;
     byId('de-action').textContent = result.explanation;
@@ -306,11 +342,6 @@ function initGlossary() {
 }
 
 function initDecorations() {
-  for (const chart of document.querySelectorAll('.chart-box')) {
-    const label = chart.querySelector('.font-mono');
-    const value = Number.parseInt(label?.textContent, 10);
-    if (Number.isFinite(value)) chart.style.background = `conic-gradient(var(--donut-color, var(--primary-blue)) ${value}%, var(--bg-surface) 0)`;
-  }
   const progress = byId('scrollProgress');
   let pending = false;
   addEventListener('scroll', () => {
@@ -401,5 +432,5 @@ function initDecorations() {
   }
 }
 
-function init() { initMotionPreference(); initTopics(); initNavigation(); initDecision(); initGlossary(); initDecorations(); }
+function init() { initMotionPreference(); initTopics(); initNavigation(); initDecision(); initSegmentIndicators(); initGlossary(); initDecorations(); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true }); else init();
