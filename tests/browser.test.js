@@ -214,7 +214,7 @@ try {
   await page.waitForFunction(sel => document.querySelector(sel).dataset.revealCount === '2', {}, entrance);
   await page.waitForFunction(sel => !document.querySelector(sel).classList.contains('scroll-revealing'), {}, entrance);
   assert.equal(await plain.$eval(entrance, e => getComputedStyle(e).opacity), '1');
-  // Reduced motion and print do not hide educational material.
+  // Check the shared indicator before and after responsive reflow.
   const regimeBox = '#de-form .segmented-control[aria-label="Tax Regime"]';
   await page.click(`${regimeBox} input[value="ntr"] + span`);
   await page.click(`${regimeBox} input[value="otr"] + span`);
@@ -224,10 +224,39 @@ try {
   await page.click(`${reserve} input[value="none"] + span`);
   await page.click(`${reserve} input[value="6+"] + span`);
   assert.equal(await page.$eval(reserve, e => e.dataset.indicator), 'snap');
+
+  async function indicatorBounds(selector) {
+    const result = await page.waitForFunction(sel => {
+      const group = document.querySelector(sel);
+      const label = group.querySelector('input:checked')?.closest('.segment-option');
+      const indicator = group.querySelector('.segment-indicator');
+      if (!label || !indicator) return false;
+      const expected = label.getBoundingClientRect();
+      const actual = indicator.getBoundingClientRect();
+      if (!expected.width || !expected.height) return false;
+      const edges = ['left', 'top', 'width', 'height'];
+      return edges.every(key => Math.abs(expected[key] - actual[key]) <= 1)
+        ? [actual.width, actual.height] : false;
+    }, { timeout: 5000 }, selector);
+    try {
+      return await result.jsonValue();
+    } finally {
+      await result.dispose();
+    }
+  }
+  const mobileBounds = await indicatorBounds(reserve);
+  await page.setViewport({ width: 860, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const wideBounds = await indicatorBounds(reserve);
+  assert.notDeepEqual(wideBounds, mobileBounds, 'Resize must change the selected segment dimensions');
+  await indicatorBounds(regimeBox);
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  assert.deepEqual(await indicatorBounds(reserve), mobileBounds);
+  await indicatorBounds(regimeBox);
+
+  // Reduced motion and print do not hide educational material.
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.waitForFunction(() => document.documentElement.dataset.motion === 'reduced');
   assert.ok(await page.$eval(`${regimeBox} .segment-indicator`, e => parseFloat(getComputedStyle(e).transitionDuration) < .001));
-  await page.waitForFunction(() => document.documentElement.dataset.motion === 'reduced');
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'auto');
   await page.select('#motion-preference', 'full');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.motion), 'full');
