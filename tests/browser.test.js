@@ -35,6 +35,9 @@ try {
     if (width < 768) {
       await page.click('.mobile-menu-btn');
       assert.equal(await page.$eval('.mobile-menu-btn', e => e.getAttribute('aria-expanded')), 'true');
+      const active = await page.$('.nav-links [aria-current="location"]');
+      assert.ok(active);
+      assert.equal(await active.evaluate(e => Number(getComputedStyle(e).fontWeight)), 700);
       await page.keyboard.press('Escape');
       assert.equal(await page.$eval('.mobile-menu-btn', e => e.getAttribute('aria-expanded')), 'false');
       assert.equal(await page.evaluate(() => document.activeElement.classList.contains('mobile-menu-btn')), true);
@@ -70,6 +73,7 @@ try {
   }), true, 'Selected keyboard radio retains visible focus and text in forced colors');
   await page.click('#de-generate-btn');
   assert.ok((await page.$eval('#de-error', e => e.textContent)).trim());
+  assert.equal(await page.$eval('#de-view-results', e => e.hidden), true);
   assert.equal(await page.$eval('#de-error', e => getComputedStyle(e).display !== 'none'), true);
   await page.screenshot({ path: `${output}/forced-colors.png` });
   await client.send('Emulation.setEmulatedMedia', { features: [] });
@@ -102,9 +106,15 @@ try {
   assert.equal(await page.$eval('#de-step-name', e => e.textContent), 'Make a plan for your longer-term goal');
   assert.match(await page.$eval('#de-rationale', e => e.textContent), /30s.*Old/);
   assert.match(await page.$eval('#de-context', e => e.textContent), /10,000.5/);
+  assert.equal(await page.$eval('#de-view-results', e => e.hidden), false);
+  await page.focus('#de-view-results');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => location.hash === '#de-step-name');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'de-step-name');
   await page.click('input[name="health"][value="no"] + span');
   assert.equal(await page.$eval('#de-result-card', e => e.dataset.stale), 'true');
   assert.match(await page.$eval('#de-status', e => e.textContent), /changed an answer/);
+  assert.equal(await page.$eval('#de-view-results', e => e.hidden), true);
   await page.click('#de-generate-btn');
   assert.equal(await page.$eval('#de-step-name', e => e.textContent), 'Check your health insurance');
   assert.equal(await page.$$eval('#de-output-cards article', els => els.length), 4);
@@ -169,6 +179,8 @@ try {
   assert.equal(await plain.$eval('#topic-cash .details-content', e => getComputedStyle(e).opacity), '1');
   assert.ok((await plain.$eval('#source-notes-list', e => e.textContent)).includes('PPF'));
   assert.equal(await plain.$eval('#de-generate-btn', e => e.disabled), true);
+  assert.deepEqual(await plain.$$eval('.chart-box', els => els.map(e =>
+    getComputedStyle(e).backgroundImage.match(/\b(40|60|80)%/)?.[1])), ['40', '60', '80']);
   // Scroll entrances are progressive enhancement: readable before entry, replay after full exit.
   await page.bringToFront();
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
@@ -192,7 +204,7 @@ try {
     e.scrollIntoView({ behavior: 'instant', block: 'center' });
   });
   await page.waitForFunction(sel => document.querySelector(sel).dataset.revealCount === '1', {}, entrance);
-  assert.equal(await page.$eval(entrance, e => Number(e.dataset.revealDuration)), 650);
+  assert.equal(await page.$eval(entrance, e => Number(e.dataset.revealDuration)), 350);
   assert.ok(await page.$eval(entrance, e => Number(e.dataset.revealOpacity) < 0.8));
   await page.waitForFunction(sel => !document.querySelector(sel).classList.contains('scroll-revealing'), {}, entrance);
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
@@ -202,9 +214,49 @@ try {
   await page.waitForFunction(sel => document.querySelector(sel).dataset.revealCount === '2', {}, entrance);
   await page.waitForFunction(sel => !document.querySelector(sel).classList.contains('scroll-revealing'), {}, entrance);
   assert.equal(await plain.$eval(entrance, e => getComputedStyle(e).opacity), '1');
+  // Check the shared indicator before and after responsive reflow.
+  const regimeBox = '#de-form .segmented-control[aria-label="Tax Regime"]';
+  await page.click(`${regimeBox} input[value="ntr"] + span`);
+  await page.click(`${regimeBox} input[value="otr"] + span`);
+  assert.equal(await page.$eval(regimeBox, e => e.dataset.indicator), 'slide');
+  assert.match(await page.$eval(`${regimeBox} .segment-indicator`, e => getComputedStyle(e).transitionProperty), /translate/);
+  const reserve = '#de-form .segmented-control[aria-label="Emergency Fund Status"]';
+  await page.click(`${reserve} input[value="none"] + span`);
+  await page.click(`${reserve} input[value="6+"] + span`);
+  assert.equal(await page.$eval(reserve, e => e.dataset.indicator), 'snap');
+
+  async function indicatorBounds(selector) {
+    const result = await page.waitForFunction(sel => {
+      const group = document.querySelector(sel);
+      const label = group.querySelector('input:checked')?.closest('.segment-option');
+      const indicator = group.querySelector('.segment-indicator');
+      if (!label || !indicator) return false;
+      const expected = label.getBoundingClientRect();
+      const actual = indicator.getBoundingClientRect();
+      if (!expected.width || !expected.height) return false;
+      const edges = ['left', 'top', 'width', 'height'];
+      return edges.every(key => Math.abs(expected[key] - actual[key]) <= 1)
+        ? [actual.width, actual.height] : false;
+    }, { timeout: 5000 }, selector);
+    try {
+      return await result.jsonValue();
+    } finally {
+      await result.dispose();
+    }
+  }
+  const mobileBounds = await indicatorBounds(reserve);
+  await page.setViewport({ width: 860, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const wideBounds = await indicatorBounds(reserve);
+  assert.notDeepEqual(wideBounds, mobileBounds, 'Resize must change the selected segment dimensions');
+  await indicatorBounds(regimeBox);
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  assert.deepEqual(await indicatorBounds(reserve), mobileBounds);
+  await indicatorBounds(regimeBox);
+
   // Reduced motion and print do not hide educational material.
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   await page.waitForFunction(() => document.documentElement.dataset.motion === 'reduced');
+  assert.ok(await page.$eval(`${regimeBox} .segment-indicator`, e => parseFloat(getComputedStyle(e).transitionDuration) < .001));
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), 'auto');
   await page.select('#motion-preference', 'full');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.motion), 'full');
